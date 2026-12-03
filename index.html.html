@@ -6,6 +6,20 @@
   <title>Méthode</title>
 
   <!-- =====================================================
+       AVISO +18 - CHECAGEM INSTANTÂNEA
+       Se o visitante já aceitou antes (nos últimos 30 dias),
+       o aviso nem aparece. Roda antes de tudo para não piscar.
+  ====================================================== -->
+  <script>
+    (function(){
+      try{
+        var t=parseInt(localStorage.getItem('dsp_age_ok')||'0',10);
+        if(t&&(Date.now()-t)<30*24*60*60*1000){document.documentElement.className+=' age-ok';}
+      }catch(e){}
+    })();
+  </script>
+
+  <!-- =====================================================
        VTURB - CÓDIGO DE VELOCIDADE (oficial do painel)
        Marca o início do carregamento e já começa a baixar o
        player em paralelo. Preload NÃO bloqueia o Pixel: só
@@ -216,6 +230,111 @@
       }
     }
 
+    /* ================= AVISO +18 ================= */
+    html:not(.age-ok) body { overflow: hidden; }
+    html.age-ok .age-gate { display: none; }
+
+    .age-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(242, 237, 228, 0.97);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      transition: opacity .25s ease;
+    }
+
+    .age-gate.is-closing { opacity: 0; pointer-events: none; }
+
+    .age-card {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border: 1px solid #e3dccf;
+      border-radius: 14px;
+      padding: 30px 26px 24px;
+      text-align: center;
+      box-shadow: 0 10px 40px rgba(0,0,0,.08);
+    }
+
+    .age-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 3px solid #c0392b;
+      color: #c0392b;
+      font-family: Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .age-title {
+      font-family: Georgia, serif;
+      font-size: 21px;
+      font-weight: 700;
+      color: #1a1a1a;
+      line-height: 1.35;
+      margin-bottom: 12px;
+    }
+
+    .age-text {
+      font-size: 14.5px;
+      color: #444;
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+
+    .age-text strong { color: #1a1a1a; }
+
+    .age-btn {
+      display: block;
+      width: 100%;
+      margin-top: 18px;
+      padding: 15px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #c0392b;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      font-size: 16.5px;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.25;
+    }
+
+    .age-btn small {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      opacity: .9;
+      margin-top: 3px;
+    }
+
+    .age-btn:hover { background: #a93226; }
+    .age-btn:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+
+    .age-exit {
+      display: inline-block;
+      margin-top: 14px;
+      color: #888;
+      font-size: 13px;
+      text-decoration: underline;
+    }
+
+    @media (max-width: 600px) {
+      .age-card { padding: 26px 20px 20px; }
+      .age-title { font-size: 19px; }
+      .age-text { font-size: 14px; }
+    }
+
   </style>
 
   <!-- =====================================================
@@ -260,6 +379,31 @@
 </head>
 
 <body>
+
+  <!-- =====================================================
+       AVISO +18 (tela inicial)
+       Fica por cima da página. O vídeo já vai carregando por
+       trás, então ao clicar a VSL aparece na hora.
+  ====================================================== -->
+  <div class="age-gate" id="age-gate" role="dialog" aria-modal="true" aria-labelledby="age-title" aria-describedby="age-desc">
+    <div class="age-card">
+      <div class="age-badge" aria-hidden="true">18+</div>
+      <div class="age-title" id="age-title">Contenu réservé aux adultes</div>
+      <div id="age-desc">
+        <p class="age-text">
+          La présentation qui suit aborde la <strong>sexualité masculine</strong> de manière directe et s'adresse uniquement aux personnes <strong>âgées de 18 ans ou plus</strong>.
+        </p>
+        <p class="age-text">
+          Son contenu est purement informatif. Il ne constitue <strong>ni un avis médical, ni un diagnostic, ni un traitement</strong>, et ne remplace pas la consultation d'un professionnel de santé.
+        </p>
+      </div>
+      <button type="button" class="age-btn" id="age-accept">
+        Voir la présentation
+        <small>J'ai 18 ans ou plus</small>
+      </button>
+      <a class="age-exit" href="https://www.google.fr" rel="noopener">J'ai moins de 18 ans — quitter</a>
+    </div>
+  </div>
 
   <div class="page-wrapper">
     <div class="headline">
@@ -384,6 +528,31 @@
       },true);
 
       window.__dspCheckoutParams=ids;
+    })();
+  </script>
+
+  <!-- =====================================================
+       AVISO +18 - BOTÃO
+       Ao clicar: some o aviso, guarda por 30 dias e manda um
+       evento personalizado (AgeGateAccept) pro Pixel, só para
+       você medir quantos passam do aviso. Não é evento padrão,
+       não mexe na otimização da campanha.
+  ====================================================== -->
+  <script>
+    (function(){
+      var gate=document.getElementById('age-gate');
+      var btn=document.getElementById('age-accept');
+      if(!gate||!btn)return;
+      if(document.documentElement.classList.contains('age-ok')){gate.parentNode.removeChild(gate);return;}
+
+      btn.addEventListener('click',function(){
+        try{localStorage.setItem('dsp_age_ok',String(Date.now()));}catch(e){}
+        try{if(window.fbq)fbq('trackCustom','AgeGateAccept');}catch(e){}
+        document.documentElement.classList.add('age-ok');
+        gate.classList.add('is-closing');
+        setTimeout(function(){if(gate.parentNode)gate.parentNode.removeChild(gate);},300);
+        window.scrollTo(0,0);
+      });
     })();
   </script>
 </body>
